@@ -1,0 +1,356 @@
+Харківський національний університет радіоелектроніки
+Факультет комп’ютерних наук
+Кафедра програмної інженерії
+
+ЗВІТ
+до практичного завдання №2
+з дисципліни «Аналіз та рефакторинґ коду»
+на тему: « Методи рефакторинґу Replace Conditional with Polymorphism, Replace Constructor with Factory Method, Split Temporary Variable»
+
+Виконав
+ст. гр. ПЗПІ-24-5
+Строн Артем
+
+Перевірив
+ст. викладач катедри ПІ
+Сокорчук Ігор Петрович
+
+
+
+
+
+
+
+
+
+
+
+
+Харків 2026
+1 ІСТОРІЯ ЗМІН
+№ДатаВерсія звітуОпис змін та виправлень112.11.20260.1Створено розділ «Завдання»214.11.20260.1Створено розділ «Опис Виконаної роботи»315.11.20260.1Створено розділ «Висновки»416.11.20260.1Створено розділ «Використані джерела»     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+2 ЗАВДАННЯ
+     Студент повинен обрати три методи рефакторингу коду із книги Мартіна Фаулера «Refactoring. Improving the Design of Existing Code». Навести приклади свого особистого коду (з курсових, лабораторних або інших проєктів), який потребує покращення, та продемонструвати застосування обраних методів. Кожен метод рефакторингу повинен супроводжуватись: описом проблеми, яку вирішує даний метод. Кодом до і після застосування методу рефакторингу. Поясненням переваг використаного методу.
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+
+3 ОПИС ВИКОНАНОЇ РОБОТИ
+     3.1 Загальні відомості
+     Рефакторинг — це зміна внутрішньої структури коду, яка не змінює його зовнішньої поведінки. Його мета — зробити код легшим для читання, підтримки та розширення [1]. У роботі розглянуто три методи з каталогу М. Фаулера: Replace Conditional with Polymorphism, Replace Constructor with Factory Method та Split Temporary Variable. У другому виданні книги два останні методи мають назви Replace Constructor with Factory Function та Split Variable [1, 3]. Приклади виконано мовою Java на основі системи доставки з трьома видами: кур’єр, пошта та дрон.
+     3.2 Правила оформлення програмного коду
+     Код прикладів оформлено за настановами Google Java Style Guide [2]. Нижче наведено основні застосовані правила.
+     Структура файлу. Файл зберігається в кодуванні UTF-8 і містить рівно один клас верхнього рівня, назва якого збігається з назвою файлу. Порядок частин: оголошення пакета, імпорти, клас. Імпорти з символом * не використовуються.
+     Відступи та довжина рядка. Кожен вкладений блок зсувається на два пробіли, символи табуляції не використовуються. Довжина рядка не перевищує 100 символів, в одному рядку записується один оператор.
+     Фігурні дужки. Використовується стиль K&R: відкривна дужка залишається в кінці рядка, закривна стоїть на окремому рядку. Дужки ставляться в if, else, for, do та while навіть тоді, коли тіло складається з одного оператора.
+     Іменування. Класи та інтерфейси записуються в стилі UpperCamelCase (OrderService), методи, поля та локальні змінні — lowerCamelCase (deliveryCost), константи — UPPER_SNAKE_CASE (HEAVY_WEIGHT_KG), пакети — малими літерами.
+     Коментарі та документація. Для документування публічних класів і методів застосовуються коментарі Javadoc. Коментар пояснює призначення або причину рішення і не повторює очевидне з коду.
+     Анотація @Override. Вона вказується для кожного методу, що реалізує метод інтерфейсу, тому компілятор виявляє помилки в назві чи параметрах.
+     Приклад оформлення коду за цими правилами наведено в додатку В.1.
+     3.3 Метод Replace Conditional with Polymorphism
+     Проблема. Тип доставки передається рядком, а поведінка обирається оператором switch, який повторюється в кількох методах. Логіка одного виду доставки розкидана по коду, під час змін легко пропустити одну з гілок, а додавання нового виду вимагає редагування кожного switch. Це порушує принцип відкритості/закритості.
+     Рішення. Створюється спільний інтерфейс Delivery з методами cost() та days(), а кожна гілка switch переноситься в окремий клас [1, 4]. Фрагмент до рефакторингу:
+ 1  public double cost(String type, double w) {
+ 2    switch (type) {
+ 3      case "COURIER":
+ 4        return 80 + w * 10;
+ 5      case "POST":
+ 6        return 40 + w * 5;
+ 7      case "DRONE":
+ 8        return 150 + w * 20;
+ 9      default:
+10        throw new IllegalArgumentException(type);
+11    }
+12  }
+     Після рефакторингу поведінка одного виду доставки зібрана в одному класі:
+ 1  class Courier implements Delivery {
+ 2    @Override
+ 3    public double cost(double w) {
+ 4      return 80 + w * 10;
+ 5    }
+ 6  
+ 7    @Override
+ 8    public int days() {
+ 9      return 1;
+10    }
+11  }
+     Переваги. Клієнтський код викликає delivery.cost(w) і не перевіряє тип. Новий вид доставки додається окремим класом без зміни наявних обчислень, компілятор вимагає реалізувати всі методи інтерфейсу, а кожен клас можна тестувати незалежно.
+     3.4 Метод Replace Constructor with Factory Method
+     Проблема. Клієнтські класи самі обирають потрібний клас і викликають конструктор, тому однаковий ланцюжок if копіюється в різні сервіси. Бізнес-логіка змішується зі створенням об’єктів, а копії умови з часом можуть почати відрізнятися.
+     Рішення. Вибір класу та виклики конструкторів переносяться в статичний метод Delivery.create() [1]:
+ 1  static Delivery create(String type) {
+ 2    return switch (type) {
+ 3      case "COURIER" -> new Courier();
+ 4      case "POST" -> new Post();
+ 5      case "DRONE" -> new Drone();
+ 6      default -> throw new IllegalArgumentException(type);
+ 7    };
+ 8  }
+     Сервіси замість ланцюжка умов викликають один метод:
+ 1  Delivery delivery = Delivery.create(type);
+     Переваги. Створення об’єктів зосереджене в одному місці, клієнти залежать від інтерфейсу, а не від конкретних класів. Класи доставки не є public, тому поза пакетом їх не можна створити напряму. Оператор switch не зникає повністю, але залишається тільки один і відповідає лише за створення об’єктів.
+     3.5 Метод Split Temporary Variable
+     Проблема. Змінна temp по черзі зберігає вартість товарів, вартість доставки та загальну суму. Назва не пояснює її вміст, перестановка рядків може непомітно змінити результат, а вираз price * qty обчислюється двічі.
+     Рішення. Для кожного призначення оголошується окрема незмінювана змінна зі зрозумілою назвою [1]:
+ 1  final double goodsCost = price * qty;
+ 2  System.out.println("Товари: " + goodsCost);
+ 3  final double deliveryCost = d.cost(w);
+ 4  System.out.println("Доставка: " + deliveryCost);
+ 5  final double totalCost = goodsCost + deliveryCost;
+     Переваги. Назви goodsCost, deliveryCost та totalCost пояснюють зміст без коментарів, модифікатор final не дозволяє випадково перезаписати значення, а проміжні результати зручно переглядати під час налагодження. Лічильники циклів і накопичувачі (наприклад, sum += x) таким способом не розділяють.
+     3.6 Перевірка незмінності поведінки
+     Для перевірки створено клас RefactoringCheck, який порівнює результати коду до та після рефакторингу для всіх трьох видів доставки та кількох значень ваги: вартість, термін і загальну суму. Усі перевірки пройдено успішно. Програму перевірки наведено в додатку В.4.
+     3.7 Програмні інструменти
+     JDK 21 — компіляція та запуск прикладів. Вираз switch зі стрілками (->) доступний, починаючи з Java 14.
+     IntelliJ IDEA — середовище розробки з автоматизованими рефакторингами. Зокрема, дія Replace constructor with factory method (Alt+Enter на конструкторі) приховує конструктор за статичним методом [5]. Вибір класу за типом після цього переноситься у фабричний метод вручну.
+     google-java-format та Checkstyle — відповідно автоматичне форматування коду та перевірка його відповідності правилам стилю.
+     JUnit — фреймворк модульного тестування [6], який доцільно використовувати для перевірки поведінки до та після рефакторингу у великих проєктах.
+     Git і GitHub — зберігання версій коду та порівняння змін між станами до та після рефакторингу.
+     
+     
+     
+     
+     
+     
+     
+     
+     
+
+     
+4 ВИСНОВКИ
+     У ході виконання роботи було розглянуто методи рефакторингу Replace Conditional with Polymorphism, Replace Constructor with Factory Method та Split Temporary Variable, а також правила оформлення коду мовою Java за настановами Google Java Style Guide.
+     Було проаналізовано проблеми коду до рефакторингу: повторювані розгалуження за типом об’єкта, дублювання логіки створення об’єктів і використання однієї тимчасової змінної для різних значень. Поліморфізм замінив повторювані умови окремими класами, фабричний метод зібрав створення об’єктів в одному місці, а розділення змінної зробило обчислення прозорими.
+     Отримано навички виявлення проблемних місць у коді, вибору відповідного методу рефакторингу, його поетапного застосування та перевірки незмінності поведінки програми. Зроблено висновок, що розглянуті методи покращують читабельність, зменшують дублювання та спрощують розширення системи: для нового виду доставки достатньо одного класу та одного рядка у фабричному методі.
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+
+5 ВИКОРИСТАНІ ДЖЕРЕЛА
+     1. Fowler M. Refactoring: Improving the Design of Existing Code. 2nd ed. Boston : Addison-Wesley, 2018. 448 p.
+     2. Google Java Style Guide. URL: https://google.github.io/styleguide/javaguide.html (дата звернення: 14.11.2026).
+     3. Fowler M. Changes for the 2nd Edition of Refactoring. URL: https://www.martinfowler.com/articles/refactoring-2nd-changes.html (дата звернення: 14.11.2026).
+     4. Replace Conditional with Polymorphism. Refactoring.Guru. URL: https://refactoring.guru/replace-conditional-with-polymorphism (дата звернення: 14.11.2026).
+     5. Replace constructor with factory method. IntelliJ IDEA Help. URL: https://www.jetbrains.com/help/idea/replace-constructor-with-factory-method.html (дата звернення: 14.11.2026).
+     6. JUnit User Guide. URL: https://docs.junit.org/ (дата звернення: 24.12.2026).
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+
+ДОДАТОК А
+     Відеозапис
+     Відеозапис доповіді: https://youtu.be/DSozKuvZ87k
+     
+     Хронологічний опис відео
+     
+     Вступ: обрані методи та їх призначення - 00:13
+     Проблема 1: умови за типом об’єкта - 00:45
+     Replace Conditional with Polymorphism - 01:22
+     Переваги поліморфізму - 02:17
+     Проблема 2: прямий виклик конструкторів - 02:37
+     Replace Constructor with Factory Method - 03:07
+     Переваги фабричного методу - 03:53
+     Проблема 3: одна змінна для різних значень - 04:13
+     Split Temporary Variable - 04:39
+     Переваги розділення змінної - 05:24
+     Висновки - 05:44
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+     
+
+     ДОДАТОК Б
+     Слайди презентації
+     
+
+Рисунок Б.1 — Методи рефакторингу: Replace Conditional with Polymorphism, Replace Constructor with Factory Method, Split Temporary Variable
+
+Рисунок Б.2 — Вступ: обрані методи та їх призначення
+
+Рисунок Б.3 — Проблема 1: умови за типом об’єкта
+
+     Рисунок Б.4 — Replace Conditional with Polymorphism
+
+Рисунок Б.5 — Переваги поліморфізму
+
+Рисунок Б.6 — Проблема 2: прямий виклик конструкторів
+
+Рисунок Б.7 — Replace Constructor with Factory Method
+
+Рисунок Б.8 — Переваги фабричного методу
+
+Рисунок Б.9 — Проблема 3: одна змінна для різних значень
+
+Рисунок Б.10 — Split Temporary Variable
+
+Рисунок Б.11 — Переваги розділення змінної
+
+Рисунок Б.12 — Висновки
+
+
+
+
+ДОДАТОК В
+     В.1 Приклад оформлення програмного коду
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  public interface Delivery {
+       2      static Delivery create(String type) {
+       3          return switch (type) {
+       4              case "COURIER" -> new Courier();
+       5              case "POST" -> new Post();
+       6              case "DRONE" -> new Drone();
+       7              default -> throw new IllegalArgumentException(type);
+       8          };
+       9      }
+      10
+      11      double cost(double w);
+      12      int days();
+      13  }
+      
+     В.2 Приклад програмного коду до рефакторинґу
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  double cost(String type, double w) {
+       2      switch (type) {
+       3          case "COURIER": return 80 + w * 10;
+       4          case "POST": return 40 + w * 5;
+       5          case "DRONE": return 150 + w * 20;
+       6          default: throw new IllegalArgumentException();
+       7      }
+       8  }
+       9
+      10  int days(String type) {
+      11      switch (type) {
+      12          case "COURIER": return 1;
+      13          case "POST": return 4;
+      14          case "DRONE": return 1;
+      15          default: throw new IllegalArgumentException();
+      16      }
+      17  }
+      
+     В.3 Приклад програмного коду після рефакторинґу
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  public interface Delivery {
+       2      double cost(double w);
+       3      int days();
+       4  }
+       5
+       6  class Courier implements Delivery {
+       7      public double cost(double w) { return 80 + w * 10; }
+       8      public int days() { return 1; }
+       9  }
+      10
+      11  class Post implements Delivery {
+      12      public double cost(double w) { return 40 + w * 5; }
+      13      public int days() { return 4; }
+      14  }
+      15
+      16  class Drone implements Delivery {
+      17      public double cost(double w) { return 150 + w * 20; }
+      18      public int days() { return 1; }
+      19  }
+     
+     В.4 Створення об’єктів доставки до застосування Replace Constructor with Factory Method
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  // OrderService
+       2  Delivery d;
+       3  if (type.equals("COURIER")) {
+       4      d = new Courier();
+       5  } else if (type.equals("POST")) {
+       6      d = new Post();
+       7  } else if (type.equals("DRONE")) {
+       8      d = new Drone();
+       9  } else {
+      10      throw new IllegalArgumentException(type);
+      11  }
+      12  // ReturnService: той самий блок ще раз
+     
+     В.5 Розрахунок загальної вартості до застосування Split Temporary Variable
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  double total(double price, int qty, double w, Delivery d) {
+       2      double temp = price * qty;
+       3      System.out.println("Товари: " + temp);
+       4      temp = d.cost(w);
+       5      System.out.println("Доставка: " + temp);
+       6      temp = price * qty + temp;
+       7      return temp;
+       8  }
+     
+     В.6 Розрахунок загальної вартості після застосування Split Temporary Variable
+     GitHub репозиторій: https://github.com/NureStronArtem/ark-pzpi-24-5-stron-artem/blob/main/Pract2/code-examples-refactoring-methods.java
+      1  double total(double price, int qty, double w, Delivery d) {
+       2      final double goodsCost = price * qty;
+       3      System.out.println("Товари: " + goodsCost);
+       4      final double deliveryCost = d.cost(w);
+       5      System.out.println("Доставка: " + deliveryCost);
+       6      final double totalCost = goodsCost + deliveryCost;
+       7      return totalCost;
+       8  }
+
+2
+
+
